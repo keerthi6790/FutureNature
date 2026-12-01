@@ -1,6 +1,17 @@
 import apiClient from "./apiClient";
 
-interface IAddProductPayload {
+export interface IProductVariant {
+  id?: string;
+  name: string;
+  imageUrl?: string | null;
+  price: string;
+  discountedType?: string;
+  discountedAmount?: string;
+  sellingPrice?: string;
+  availableQuantity?: number | string;
+}
+
+export interface IAddProductPayload {
   productName: string;
   productNameTamil: string;
   description: string;
@@ -10,10 +21,15 @@ interface IAddProductPayload {
   discountedAmount: string;
   imageUrl: string[];
   availableQuantity: string;
+  categoryId?: string | null;
+  variants?: IProductVariant[];
 }
 
 export const productApi = {
-  getAllProducts: () => apiClient.get("/product/products"),
+  getAllProducts: (categories?: string) =>
+    apiClient.get("/product/products", {
+      params: categories ? { categories } : undefined,
+    }),
   getProductById: (id: string) =>
     apiClient.get(`/product/getProductInfo/${id}`),
   addProduct: (data: IAddProductPayload) =>

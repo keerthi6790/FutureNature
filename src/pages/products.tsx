@@ -6,12 +6,15 @@ import Footer from "@/components/Footer";
 import { useCart } from "@/components/CartContext";
 import { productApi } from "@/api/productApi";
 import Link from "next/link";
-import { Rating } from "react-simple-star-rating";
 import { wishlistApi } from "@/api/wishlistApi";
+import { categoryApi, ICategory } from "@/api/categoryApi";
 import Cookies from "js-cookie";
 import toast from "react-hot-toast";
 import styles from "@/styles/Products.module.scss";
 import SkeletonProducts from "@/components/SkeletonProducts";
+import VariantSelectionDrawer, {
+  IVariantOption,
+} from "@/components/VariantSelectionDrawer";
 
 interface Product {
   id: string;
@@ -29,6 +32,21 @@ interface Product {
   discount?: number;
   reviewCount?: number;
   availableQuantity: number;
+  categoryId?: string | null;
+  category?: {
+    id?: string;
+    name?: string;
+    category_name?: string;
+  } | null;
+  variants?: {
+    id: string;
+    name: string;
+    imageUrl?: string;
+    price: string;
+    selling_price: string;
+    discounted_amount: string;
+    available_quantity: number;
+  }[];
 }
 
 interface BackendProduct {
@@ -44,6 +62,21 @@ interface BackendProduct {
   description_tamil: string;
   discounted_amount: string;
   available_quantity: number;
+  categoryId?: string | null;
+  category?: {
+    id?: string;
+    name?: string;
+    category_name?: string;
+  } | null;
+  variants?: {
+    id: string;
+    name: string;
+    imageUrl?: string;
+    price: string;
+    selling_price: string;
+    discounted_amount: string;
+    available_quantity: number;
+  }[];
 }
 
 export default function Products() {
@@ -52,14 +85,22 @@ export default function Products() {
   const [wishlistIds, setWishlistIds] = useState<string[]>([]);
   const [pendingWishlistId, setPendingWishlistId] = useState<string | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
+  const [categories, setCategories] = useState<ICategory[]>([]);
+  const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [loading, setLoading] = useState(true);
+  const [drawerProduct, setDrawerProduct] = useState<Product | null>(null);
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
 
-  // --- Fetch Products Logic ---
+  // --- Fetch Products & Categories Logic ---
   useEffect(() => {
-    const fetchProducts = async () => {
+    const fetchData = async () => {
       try {
-        const response = await productApi.getAllProducts();
-        const data = response.data;
+        const [productRes, categoryRes] = await Promise.all([
+          productApi.getAllProducts(),
+          categoryApi.getAllCategories(),
+        ]);
+
+        const data = productRes.data;
         let productsData: Product[] = [];
 
         if (data && data.status && Array.isArray(data.data)) {
@@ -72,7 +113,8 @@ export default function Products() {
             id: item.id?.toString() || "",
             name: item.product_name || "Unknown Product",
             nameTamil: item.product_name_tamil || "",
-            image: Array.isArray(item.imageUrl) && item.imageUrl.length > 0
+            image:
+              Array.isArray(item.imageUrl) && item.imageUrl.length > 0
                 ? item.imageUrl[0]
                 : "/Assets/Products/15.png",
             rating: item.overall_rating || 0,
@@ -86,16 +128,23 @@ export default function Products() {
             discount: safeParseFloat(item.discounted_amount),
             isBestSeller: false,
             availableQuantity: item.available_quantity || 0,
+            categoryId: item.categoryId || item.category?.id || null,
+            category: item.category || null,
+            variants: item.variants || [],
           }));
         }
         setProducts(productsData);
+
+        if (categoryRes.data && categoryRes.data.status && Array.isArray(categoryRes.data.data)) {
+          setCategories(categoryRes.data.data);
+        }
       } catch (error) {
-        console.error("Error fetching products:", error);
+        console.error("Error fetching data:", error);
       } finally {
         setLoading(false);
       }
     };
-    fetchProducts();
+    fetchData();
   }, []);
 
   // --- Wishlist Logic ---
@@ -173,13 +222,49 @@ export default function Products() {
 
   const handleAddToCart = (product: Product) => {
     setQuantities((prev) => ({ ...prev, [product.id]: 1 }));
+    const defaultVariant = product.variants && product.variants.length > 0 ? product.variants[0] : null;
     addToCart(product.id, 1, {
-      name: product.name,
-      price: product.price,
-      image: product.image,
+      name: defaultVariant ? `${product.name} (${defaultVariant.name})` : product.name,
+      price: defaultVariant ? parseFloat(defaultVariant.selling_price) : product.price,
+      image: defaultVariant?.imageUrl || product.image,
+      variantId: defaultVariant?.id,
+      variantName: defaultVariant?.name,
     });
-    toast.success("Added to cart");
+    toast.success("Added to bag");
   };
+
+  const handleCardAddClick = (product: Product, e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    // Always show drawer irrespective of previous choice or variant count
+    setDrawerProduct(product);
+    setIsDrawerOpen(true);
+  };
+
+  const handleDrawerAddToCart = (
+    prod: any,
+    selectedVariant: IVariantOption
+  ) => {
+    setQuantities((prev) => ({ ...prev, [prod.id]: 1 }));
+    addToCart(prod.id, 1, {
+      name: `${prod.name} (${selectedVariant.name})`,
+      price: parseFloat(selectedVariant.selling_price),
+      image: selectedVariant.imageUrl || prod.image,
+      variantId: selectedVariant.id,
+      variantName: selectedVariant.name,
+    });
+    toast.success("Added to bag");
+  };
+
+  const filteredProducts =
+    selectedCategory === "all"
+      ? products
+      : products.filter(
+          (product) =>
+            product.categoryId === selectedCategory ||
+            product.category?.id === selectedCategory
+        );
 
   return (
     <>
@@ -223,13 +308,93 @@ export default function Products() {
             <p className={styles.subtitle}>Direct from our hives to your home. Pure, raw, and unfiltered nature.</p>
           </div>
 
+          {/* Quick View Category Filter */}
+          {!loading && categories.length > 0 && (
+            <div className={styles.categoryFilterSection}>
+              <div className={styles.categoryFilterHeader}>
+                <span className={styles.filterLabel}>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon>
+                  </svg>
+                  Filter By Category
+                </span>
+                <span className={styles.filterCountBadge}>
+                  {filteredProducts.length} {filteredProducts.length === 1 ? "Product" : "Products"}
+                </span>
+              </div>
+
+              <div className={styles.categoryFilterList}>
+                {/* All Pill (Default) */}
+                <button
+                  type="button"
+                  onClick={() => setSelectedCategory("all")}
+                  className={`${styles.categoryPill} ${
+                    selectedCategory === "all" ? styles.activeCategoryPill : ""
+                  }`}
+                  aria-pressed={selectedCategory === "all"}
+                >
+                  <span className={styles.categoryPillAllIcon}>✦</span>
+                  <span className={styles.categoryPillText}>All Products</span>
+                  <span className={styles.categoryPillCount}>{products.length}</span>
+                </button>
+
+                {/* Individual Category Pills */}
+                {categories.map((cat) => {
+                  const catName = cat.name || cat.category_name || "Category";
+                  const catImg = cat.image_url || cat.category_image;
+                  const catCount = products.filter(
+                    (p) => p.categoryId === cat.id || p.category?.id === cat.id
+                  ).length;
+                  const isActive = selectedCategory === cat.id;
+
+                  return (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => setSelectedCategory(cat.id)}
+                      className={`${styles.categoryPill} ${
+                        isActive ? styles.activeCategoryPill : ""
+                      }`}
+                      aria-pressed={isActive}
+                    >
+                      {catImg && (
+                        <img
+                          src={catImg}
+                          alt={catName}
+                          className={styles.categoryPillThumb}
+                        />
+                      )}
+                      <span className={styles.categoryPillText}>{catName}</span>
+                      <span className={styles.categoryPillCount}>{catCount}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {/* Products Grid Section */}
           <section className={styles.catalogSection}>
             {loading ? (
               <SkeletonProducts />
+            ) : filteredProducts.length === 0 ? (
+              <div className={styles.noProductsFound}>
+                <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#9ca3af" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <line x1="8" y1="12" x2="16" y2="12"></line>
+                </svg>
+                <h3>No products in this category yet</h3>
+                <p>Try selecting another category or view all available products.</p>
+                <button
+                  onClick={() => setSelectedCategory("all")}
+                  className={styles.resetFilterBtn}
+                >
+                  View All Products
+                </button>
+              </div>
             ) : (
               <div className={styles.productsGrid}>
-                {products?.map((product, index) => (
+                {filteredProducts.map((product, index) => (
                   <Link
                     href={`/details/${product.id}`}
                     key={product.id || index}
@@ -291,18 +456,6 @@ export default function Products() {
                         )}
                       </div>
 
-                      {/* Meta: Rating matches image layout */}
-                      <div className={styles.ratingRowCard}>
-                        <Rating
-                          initialValue={product.rating}
-                          readonly
-                          size={16}
-                          allowFraction
-                          fillColor="#FFB800"
-                        />
-                        <span className={styles.ratingNum}>({product.reviewCount || 0})</span>
-                      </div>
-
                       <div className={styles.cardDivider}></div>
 
                       {/* Price Row and Action Button */}
@@ -313,30 +466,25 @@ export default function Products() {
                           {product.originalPrice > product.price && (
                              <span className={styles.originalPrice}>₹{Math.round(product.originalPrice)}</span>
                           )}
+                          {product.variants && product.variants.length > 1 && (
+                            <span style={{ fontSize: '11px', color: '#92400e', background: '#fef3c7', padding: '2px 6px', borderRadius: '4px', fontWeight: 600, display: 'inline-block', marginTop: '2px' }}>
+                              {product.variants.length} options
+                            </span>
+                          )}
                         </div>
 
-                        {/* Action Buttons */}
+                        {/* Action Buttons: Always show Add to bag so clicking it always opens the drawer */}
                         {product.availableQuantity <= 0 ? (
                           <button disabled className={styles.btnAddDisabled}>
                             Sold Out
                           </button>
-                        ) : !cart.find((item) => item.id === product.id) ? (
+                        ) : (
                           <button
-                            onClick={(e) => {
-                              e.preventDefault();
-                              e.stopPropagation();
-                              handleAddToCart(product);
-                            }}
+                            onClick={(e) => handleCardAddClick(product, e)}
                             className={styles.btnAdd}
                           >
-                            Add to cart
+                            Add to bag
                           </button>
-                        ) : (
-                          <div className={styles.qtySelector} onClick={(e) => { e.preventDefault(); e.stopPropagation(); }}>
-                            <button onClick={(e) => { e.preventDefault(); e.stopPropagation(); handleQuantityChange(product.id, -1); }} className={styles.qtyBtn}>−</button>
-                            <span className={styles.qtyVal}>{cart.find((item) => item.id === product.id)?.quantity || 1}</span>
-                            <button onClick={(e) => { e.preventDefault(); e.stopPropagation(); handleQuantityChange(product.id, 1); }} className={styles.qtyBtn}>+</button>
-                          </div>
                         )}
                       </div>
 
@@ -348,6 +496,15 @@ export default function Products() {
           </section>
         </div>
       </div>
+
+      {/* Variant Selection Drawer (Bottom on Mobile, Right on Desktop) */}
+      <VariantSelectionDrawer
+        isOpen={isDrawerOpen}
+        product={drawerProduct}
+        onClose={() => setIsDrawerOpen(false)}
+        onAddToCart={handleDrawerAddToCart}
+      />
+
       <Footer />
     </>
   );

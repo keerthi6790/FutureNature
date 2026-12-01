@@ -55,6 +55,12 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ isOpen, onClose }) => {
     if (optionId === "banners") {
       onClose();
       router.push("/admin/manageBanners");
+    } else if (optionId === "blogs") {
+      onClose();
+      router.push("/admin/manageBlogs");
+    } else if (optionId === "categories") {
+      onClose();
+      router.push("/admin/manageCategories");
     } else if (optionId === "add-product") {
       onClose();
       router.push("/admin/addProduct");
@@ -66,7 +72,11 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ isOpen, onClose }) => {
     } else if (optionId === "constants") {
       setShowConstantModal(true);
     } else if (optionId === "orders") {
+      onClose();
       router.push("/admin/orders");
+    } else if (optionId === "contacts") {
+      onClose();
+      router.push("/admin/contacts");
     } else {
       // Handle 'banners' or other future options
       console.log("Selected:", optionId);
@@ -302,6 +312,93 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ isOpen, onClose }) => {
         </svg>
       ),
     },
+    {
+      id: "contacts",
+      title: "Contacts",
+      description: "View customer contacts and phone numbers",
+      icon: (
+        <svg
+          width="40"
+          height="40"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="#FBBF24"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+          <circle cx="9" cy="7" r="4" />
+          <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+          <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+        </svg>
+      ),
+    },
+    {
+      id: "categories",
+      title: "Manage Categories",
+      description: "Create, edit categories & assign products",
+      icon: (
+        <svg
+          width="40"
+          height="40"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="#FBBF24"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+          <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+          <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
+          <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+        </svg>
+      ),
+    },
+    {
+      id: "banners",
+      title: "Manage Banners",
+      description: "Upload and organize store banners",
+      icon: (
+        <svg
+          width="40"
+          height="40"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="#FBBF24"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <rect x="2" y="3" width="20" height="14" rx="2"></rect>
+          <line x1="8" y1="21" x2="16" y2="21"></line>
+          <line x1="12" y1="17" x2="12" y2="21"></line>
+        </svg>
+      ),
+    },
+    {
+      id: "blogs",
+      title: "Manage Blogs",
+      description: "Add, edit, and delete blog products & journal links",
+      icon: (
+        <svg
+          width="40"
+          height="40"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="#FBBF24"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+          <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+          <line x1="8" y1="7" x2="16" y2="7"></line>
+          <line x1="8" y1="11" x2="16" y2="11"></line>
+        </svg>
+      ),
+    },
   ];
 
   if (!isOpen) return null;
@@ -336,7 +433,7 @@ const AdminPanel: React.FC<AdminPanelProps> = ({ isOpen, onClose }) => {
           {/* Header with Logo */}
           <div style={{ marginBottom: "20px" }}>
             <Image
-              src="https://futurenature.s3.ap-south-1.amazonaws.com/others/logo.png"
+              src="/Assets/logo.png"
               alt="FutureNature Logo"
               width={120}
               height={50}
